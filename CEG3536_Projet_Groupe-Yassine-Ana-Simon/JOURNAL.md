@@ -72,11 +72,11 @@ Cas ajoutés à `tableau_test.c` (au-delà des 6 fournis) :
 
 | Cas | Attendu | Obtenu | Verdict |
 |---|---|---|---|
-| Chaîne vide | 0x00 | | |
-| « A » | 0x41 | | |
-| « T,0 » | 0x48 | | |
-| « 123456789 » | 0x31 | | |
-| Octets 0x00 à 0xFF | 0x00 | | |
+| Chaîne vide | 0x00 | 0x00 |réussi |
+| « A » | 0x41 | 0x41 |réussi |
+| « T,0 » | 0x48 |0x48 | réussi|
+| « 123456789 » | 0x31 |0x31  |réussi |
+| Octets 0x00 à 0xFF | 0x00 |0x00  | réussi|
 
 ## Partie I — Journal des séances
 
@@ -118,17 +118,26 @@ Variante : `<n>` — validation Git de la version défectueuse : — de la versi
 
 | Hypothèse visée | Mesure (registre, balayage, relecture, compteur) | Résultat | Preuve (fichier) |
 |---|---|---|---|
-| | | | |
+|addresse |`i2c_scan` au démarrage |5 adresses trouvées incluant 0x5A |ligne --I,5,2D,38,39,3E,5A*09 (Putty) |
+|0x5E | relecture du registre `0x5E` après `l4a_tp_init`|0x80 au lieu de 0x8C |  débugger |
+|ordre |toucher les 12 électrodes une à une |aucune touche détectée |terminal |
 
-4. Essai discriminant — prédiction écrite **avant** l'essai (date et heure) :
-
-   Résultat de l'essai :
+4. Essai discriminant — prédiction écrite **avant** l'essai (21 novembre 2026 - 22h44) :
+   - Si l'hypothèse 2 est vraie, la relecture du registre 0x5E après l'initialisation donnera une valeur différente de 0x8C (probablement 0x80). Si elle est fausse, on lira 0x8C.
+   Résultat de l'essai : `0x5E` relu = `0x80`, donc l'hypothese 2 est confirmée.
 
 5. Interprétation (hypothèses écartées, hypothèse retenue, pourquoi) :
+    - Hypothèse 1 écartée: `i2c_scan` trouve bien l'adresse 0x5A.
+    - Hypothèse 3 écartée: aucune touche n'est détectée du tout, donc électrode activé
+    - Hypothèse 2 retenue: le registre de mise en service (0x5E) contient 0x80 au lieu de 0x8c
+   
 
 6. Correction et non-régression (les 12 touches, la garde Touch En) :
+ remplacer service  de `0x80` par `0x8C` dans `l4a_defaut.c` (aucune variante donner par le professeur). Après correction, les 12 touches répondent correctement (codes 0 à 9, Shift, Next/Back) et la garde Touch En (« VERROU ») fonctionne.
 
 7. Conclusion et limites (ce qui est démontré, ce qui est supposé, ce qui reste à vérifier) :
+   le défaut de la variante 0 était la mauvaise valeur du registre de mise en service (0x5E = 0x80 →       aucune électrode activée).
+   Limites : le signal I²C n'a pas été observé directement à l'oscilloscope
 
 ## Partie I — Table des états et des priorités (en vue du jalon J3)
 
