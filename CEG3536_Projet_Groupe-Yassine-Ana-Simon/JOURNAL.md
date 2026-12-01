@@ -221,9 +221,21 @@ Variante : `<n>` — validation Git de la version défectueuse : — de la versi
 
 | Date | Version de la table (somme) | Résultat du vérificateur | Erreurs et contre-exemples | Correction |
 |---|---|---|---|---|
-|1 decembre 2026 |F860101E | | RESULTAT: OK-0 erreur (7 états, 10 entrées, 12 invariants) |Aucun |-|
+|1 decembre 2026 |`automate.json` -F860101E | OK: 0 erreur, 0 avis | RESULTAT: OK-0 erreur (7 états, 10 entrées, 12 invariants) |Aucun |-|
 
 Invariants imposés et ajoutés par l'équipe :
+|---|---|---|---|
+| I1(imposé): moteur pas autorisé dans INIT, PRÊT, ARRÊT_ÉVÉNEMENT, ARRÊT_URGENCE et DÉFAUT |sortie | Aucun état d'arrêt ne doit faire tourner le moteur| OK |
+| I2 (imposé): aucune transition d'un état d'arrêt ou de défaut vers MANUEL ou AUTONOME | interdit | La reprise passe toujours par PRÊT |OK|
+| I3 (imposé): on quitte un arrêt pour PRÊT seulement par un acquittement | interdit | Aucune reprise automatique (E9| OK |
+| I4(imposé): E-Stop mène à ARRÊT_URGENCE depuis tous les états | toujours | L'arrêt d'urgence est prioritaire partout | OK |
+| I5 (imposé): pas de transition directe entre MANUEL et AUTONOME | interdit | Changement de sens seulement en passant par PRÊT| OK |
+| I6(imposé, priorités): un défaut l'emporte sur tout sauf E-Stop | toujours | Ordre de priorité de la section 4.6 | OK |
+| I7(imposé, priorités) : ARRÊT_URGENCE n'est jamais remplacé par un état moins prioritaire | interdit | Ordre de priorité de la section 4.6 | OK |
+| I8 (imposé, priorités): un défaut n'est jamais masqué par un arrêt sur un événement | interdit | Ordre de priorité de la section 4.6 | OK|
+| I9(équipe): alarme d'urgence implique moteur coupé | sortie |sorties coherent | OK|
+
+Version fautive conservée : fichier `hote/automate/automate_fautif.json`, validation Git `5d27d2f`, contre-exemple :
 
 | Invariant | Type | Pourquoi | Résultat |
 |---|---|---|---|
@@ -295,15 +307,15 @@ Gains retenus : Kp = `…`, Ki = `…` — raison :
 
 | Essai | Relevé | Valeur | Preuve (fichier) |
 |---|---|---|---|
-| T13 | Distance aux changements de segment (20, 60, 75) et à la fin (105) | | TEST(t1-t18).pdf|
-| T13 | Reprise après un arrêt au feu rouge : distance avant / après | |TEST(t1-t18).pdf |
-| T14 | Erreur 2 s après chaque changement de consigne (quatre segments) | |TEST(t1-t18).pdf |
-| T14 | Plafond abaissé pendant S2 : commande et vitesse | | TEST(t1-t18).pdf|
-| T15 | Délai entre la commande `s` et l'état DÉFAUT | |TEST(t1-t18).pdf |
-| T15 | Délai entre la commande `n` et l'état DÉFAUT | |TEST(t1-t18).pdf |
-| T16 | Limitation à 42,0 °C ; arrêt à 52,0 °C ; sortie à 25,1°C | |TEST(t1-t18).pdf |
-| T18 | Initialisation : durée de INIT, ressources vérifiées | |TEST(t1-t18).pdf |
-| T18 | Démarrage avec un module absent (commande `d`) | |TEST(t1-t18).pdf |
+| T13 | Distance aux changements de segment (20, 60, 75) et à la fin (105)|Trajet : S2/4 à D 026,x, S3/4 à D 062,x, S4/4 à D 08x,x, | TEST(t1-t18).pdf|
+| T13 | Reprise après un arrêt au feu rouge : distance avant / après |Arrêt pendant S2 (lumiere rouge), puis reprise à la position d'avant |TEST(t1-t18).pdf |
+| T14 | Erreur 2 s après chaque changement de consigne (quatre segments) |Dans ±10 % sur les quatre segments|TEST(t1-t18).pdf |
+| T14 | Plafond abaissé pendant S2 : commande et vitesse |La vitesse redescend jusqu'au plafond  (voir video) | TEST(t1-t18).pdf|
+| T15 | Délai entre la commande `s` et l'état DÉFAUT |Plus de 500 ms, comme prévu. Délai exact  |TEST(t1-t18).pdf |
+| T15 | Délai entre la commande `n` et l'état DÉFAUT |Plus de 1 s, comme prévu |TEST(t1-t18).pdf |
+| T16 | Limitation à 42,0 °C ; arrêt à 52,0 °C ; sortie à 25,1°C |Commande `1` : limitation (DEL Y1). Commande `2` : ARRÊT_ÉVÉNEMENT |TEST(t1-t18).pdf |
+| T18 | Initialisation : durée de INIT, ressources vérifiées |INIT(état 5) de 237 à 837 ms, PRÊT(état 0) à 1038 ms, donc environ 0,8s |TEST(t1-t18).pdf |
+| T18 | Démarrage avec un module absent (commande `d`) |D,ok` INIT ; `E,1047,12,62`(EV_DEFAUT, 62 = 0x3E, LCD muet), puis état DÉFAUT(6) à 1238 ms |TEST(t1-t18).pdf |
 
 ## Partie II — Portage (L5-C)
 
@@ -337,11 +349,11 @@ Décision technique prise en équipe :
 
 | Élément | Contenu |
 |---|---|
-| Question à trancher | |
-| Options envisagées | |
-| Critères | |
-| Choix et raison | |
-| Résultat observé après coup | |
+| Question à trancher | La fenêtre de mesure de la vitesse passe de 250 ms à 100 ms pour le régulateur. Comment convertir les fronts en tr/min?|
+| Options envisagées |1. Changer la constante de la routine assembleur `enc_fronts_vers_rpm_q16` (doubler) ; 2. Garder la routine du lab3 telle quelle et multiplier son résultat par 5/2 en C |
+| Critères |Ne pas briser la routine du lab. 3 ni son banc |
+| Choix et raison |Option 2: 21 028×5/2=52 570, donc un écart de +0,002 % seulement avec 52 569 |
+| Résultat observé après coup |La vitesse affichée suit la consigne et l'erreur reste dans ±10 % sur les quatre segments (T14). |
 
 Désaccord (scénario de `dossier/scenario_desaccord.md`) :
 
@@ -354,28 +366,36 @@ Désaccord (scénario de `dossier/scenario_desaccord.md`) :
 
 ## Partie II — Séances
 
-### Séance 2 — date : `…`
+### Séance 2 — date : `24 nov`
 
-- Objectifs :
-- Réalisé :
-- Problèmes rencontrés, hypothèses, essais :
-- Validations Git (auteur, identifiant, objet) :
-- À faire avant la séance 3 :
+- Objectifs : après la démonstration de la partie I, commencer la partie II.  Prendre en main `automate.py` sur `exemple.json` et se répartir les modules sans matériel
+- Réalisé : erreur volontaire de `exemple.json` corrigée, répartition des modules (tableau des rôles), début de `automate.json
+- Problèmes rencontrés, hypothèses, essais : il a fallu d'abord comprendre le
+  format JSON et les types d'invariants de l'outil avant d'écrire notre table
+- Validations Git (auteur, identifiant, objet) :Ana, `f62e774`, pilotes de
+  la partie I ; Ana, `63a7001`, sorties du terminal ; Yassine, `b6d397b`,
+  mise à jour du journal.
+- À faire avant la séance 3 : modules sans matériel et leurs essais hôte
 
 ### Entre les séances 2 et 3
 
-- Réalisé :
-- Validations Git :
+- Réalisé :`crit.s` et file avec réserve prioritaire ; `trajet.c`, `regul.c`, `surv.c`,
+  `essai.c` et leurs essais hôte ; `fsm.c` sur le code généré, état INIT,
+  fenêtre de 100 ms
+- Validations Git :Ana, 25 novembre, `5d27d2f`, `b1d488a`
+, `a896c06` (trajet, régulateur, surveillances,
+  mode essai), `cb90492` (fsm, INIT, télémétrie), `1e532f6` (Ana est la personne qui a publier le code sur G)itHub
+ 
 
-### Séance 3 — date : `…`
+### Séance 3 — date : `1er dec`
 
-- Objectifs :
-- Réalisé :
-- Problèmes rencontrés, hypothèses, essais :
-- Validations Git :
-- À faire avant la démonstration finale :
+- Objectifs : intégration sur le banc, essais T11 à T18, réglage du
+  régulateur
+- Réalisé : essaie T11-T18
+- Problèmes rencontrés, hypothèses, essais : Erreur sur une des cartes physisques en laboratoire lors de la prise de temperature. Nous avons du changer de carte afin de pouvoir prendre les bon essais.
+- À faire avant la démonstration finale : regler le probleme de temperature et finir tous les essaie pour ce laboratoire.
 
-### Démonstration finale — date : `…`
+### Démonstration finale — date : `1er dec
 
 - Scénarios S1 à S5 : résultat de chacun
 - Questions posées et réponses à approfondir dans le rapport :
@@ -398,8 +418,8 @@ Durée finale : `…` — fichier ou lien : `…` — outils de montage : `…`
 
 | Source ou outil | Usage |
 |---|---|
-| Compléments du laboratoire 4 et du projet | |
-| Outil `automate.py` | |
-| Corrigé du laboratoire 3 (le cas échéant) | |
-| Fiches techniques, manuel | |
-| Outils d'IA générative (outil, version, usage) ou « aucun usage » | |
+| Compléments du laboratoire 4 et du projet |Projet de départ: squelettes des pilotes et des modules, `lab4.h`, `projet.h`, `bme680_comp.c`, `l4a_defaut.c`, `crit_hote.c`, programmes d'essai hôte, `telemetrie.py`|
+| Outil `automate.py` | verification de 'automate.json': génération de `automate_gen.c` et `automate_gen.h`, comparaison des traces |
+| Corrigé du laboratoire 3 (le cas échéant) |réutilisation fournie dans le complément |
+| Fiches techniques, manuel |Manuel Zhu, 4e éd. |
+| Outils d'IA générative (outil, version, usage) ou « aucun usage » |Claude: Explain what is necessary to do in this lab to asnwer all recquirements? Explain to me all the necessary steps to take in the debug session in order to measure the right test? |
