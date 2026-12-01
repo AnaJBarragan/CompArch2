@@ -319,8 +319,8 @@ Gains retenus : Kp = `…`, Ki = `…` — raison :
 | Tailles : `int`, `long`, pointeur, `size_t` | 32, 32, 64, 64 bits| 32, 64, 64, 64 bits|32, 32, 32, 32 bits |
 | Fichiers remplacés (couche d'adaptation) |`crit.s`-> `crit_hote.c` |Même chose que Windows |Aucun |
 | `test_evq` / `test_tableau` | 9 / 0 ; 6 / 0 (24 nov)|9 / 0 ; 6 / 0 (24 nov) |commande `q` : 9 / 0 ; commande `f` : `F,echecs=0` (24 nov.) |
-| `test_trajet` / `test_regul` / `test_surv` | | |Aucun essais séparé|
-| `test_automate` (traces) | | | |
+| `test_trajet` / `test_regul` / `test_surv` |- |- |Aucun essais séparé|
+| `test_automate` (traces) | -|- | commande `g`|
 | Rejeu de la trace du scénario `…` |- | -| commande `j`|
 | Rejeu de la trace du scénario `…` | -| -|commande `j` |
 
