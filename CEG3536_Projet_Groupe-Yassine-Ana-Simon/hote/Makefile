@@ -6,6 +6,7 @@
 #   make regul      régulateur de vitesse (E17)
 #   make surv       surveillances et mode essai (E18 à E20)
 #   make fsm        machine à états + code généré (équipe, E9, E15 à E19)
+#   make integration  programme complet, moteur simulé (E11 à E22)
 #   make automate   vérification, génération, puis comparaison des traces du
 #                   modèle et du code généré (E15, T12)
 #   make traces     make automate sur les trois séquences de l'équipe (L5-B)
@@ -39,6 +40,7 @@ all:
 	-$(MAKE) --no-print-directory regul
 	-$(MAKE) --no-print-directory surv
 	-$(MAKE) --no-print-directory fsm
+	-$(MAKE) --no-print-directory integration
 	-$(MAKE) --no-print-directory traces
 
 evq: test_evq$(X)
@@ -72,6 +74,11 @@ test_fsm$(X): test_fsm.c $(S)/fsm.c $(S)/automate_gen.c $(S)/essai.c $(ENTETES)
 test_rejeu$(X): test_rejeu.c $(S)/rejeu.c $(S)/trajet.c $(S)/regul.c $(S)/surv.c $(ENTETES)
 	$(CC) $(CFLAGS) -o $@ test_rejeu.c $(S)/rejeu.c $(S)/trajet.c $(S)/regul.c $(S)/surv.c
 
+# programme complet : main.c reel, pilotes et horloge en bouchons (hote/bouchon)
+M = fsm evq evq_test trajet regul conduite surv essai tableau tableau_pres tableau_test automate_gen rejeu
+test_integration$(X): test_integration.c bouchon/stm32l552xx.h $(S)/main.c $(patsubst %,$(S)/%.c,$(M)) $(ENTETES)
+	$(CC) $(CFLAGS) -Wno-unused-function -Wno-unused-variable -Wno-unused-const-variable -Ibouchon -o $@ test_integration.c $(patsubst %,$(S)/%.c,$(M))
+
 # Le code généré pour l'essai hôte va dans automate/gen ; pour la cible :
 #   make cible
 automate:
@@ -96,12 +103,14 @@ cible:
 # une trace CSV par scénario (telemetrie.py --extraire) dans preuves/ ; la
 # même trace, convertie par csv_vers_c.py, est rejouée sur la cible (commande j)
 REJEU ?= $(wildcard preuves/*.csv)
+integration: test_integration$(X)
+	./test_integration$(X)
 rejeu: test_rejeu$(X)
 	for f in $(REJEU); do ./test_rejeu$(X) $$f $${f%.csv}_decisions.txt || exit 1; done
 
 clean:
 	rm -f test_evq$(X) test_tableau$(X) test_trajet$(X) test_regul$(X) test_surv$(X) test_automate$(X)
-	rm -f test_fsm$(X) test_rejeu$(X)
+	rm -f test_fsm$(X) test_rejeu$(X) test_integration$(X)
 	rm -rf $(GEN)
 
-.PHONY: all evq tableau trajet regul surv fsm automate traces fautif cible rejeu clean
+.PHONY: all integration evq tableau trajet regul surv fsm automate traces fautif cible rejeu clean

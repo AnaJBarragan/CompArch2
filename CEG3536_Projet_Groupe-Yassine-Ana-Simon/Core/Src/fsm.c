@@ -65,7 +65,10 @@ static uint32_t defaut_tp;          /* le TouchPad a été muet : Touch En acqui
 static uint32_t surv_actif;         /* défaut de sens ou d'encodeur présent    */
 static uint32_t surv_code_recu;     /* DEFAUT_SENS ou DEFAUT_ENCODEUR          */
 static uint32_t therm;              /* SURV_THERM_x (EV_THERMIQUE)             */
-static uint32_t code_init;          /* DEFAUT_INIT si INIT a échoué            */
+static bool     init_verifie;       /* vérification de INIT faite              */
+static bool     init_defaut;        /* ressource absente, pas encore revenue   */
+static bool     trajet_en_cours;    /* garder le sens au prochain départ       */
+static uint32_t sens_trajet;        /* sens du trajet en cours                 */
 static uint32_t code_defaut;        /* motif affiché en DÉFAUT                 */
 static uint32_t auto_pwm, auto_rpm, auto_segment, auto_dist;   /* fsm_auto   */
 
@@ -84,7 +87,7 @@ bool fsm_en_marche(void)
 
 static bool defaut_actif(void)
 {
-    return modules_muets != 0u || (autonome() && defaut_sim) || surv_actif;
+    return modules_muets != 0u || (autonome() && defaut_sim) || surv_actif || init_defaut;
 }
 
 static bool limitation(void)
@@ -119,12 +122,15 @@ static uint32_t code_courant(void)
     if (surv_actif)                  return surv_code_recu;
     if (modules_muets != 0u)         return DEFAUT_I2C;
     if (autonome() && defaut_sim)    return DEFAUT_SIMULE;
-    return code_init;
+    return init_defaut ? DEFAUT_INIT : DEFAUT_AUCUN;
 }
 
 /* Garde de l'entrée ACQUIT : la sortie de l'état courant est-elle permise ? */
 static bool acquit_possible(void)
 {
+    if (!init_verifie) {
+        return false;                           /* E22 : pas avant la vérification */
+    }
     switch (modele) {
     case AUTO_ETAT_ARRET_URGENCE:   return button_raw(BTN_ESTOP) == 0u;
     case AUTO_ETAT_ARRET_EVENEMENT: return conditions() == 0u;
@@ -188,13 +194,19 @@ static void entrer(auto_etat_t suivant, auto_entree_t x)
     }
     if (ancien == AUTO_ETAT_DEFAUT) {
         code_defaut = DEFAUT_AUCUN;             /* défaut acquitté             */
-        code_init = DEFAUT_AUCUN;
         defaut_tp = 0u;
     }
 
     if (sorties.moteur) {                       /* MANUEL ou AUTONOME, depuis PRÊT */
-        sens_marche = prochain_sens ? ETAT_MARCHE_ARRIERE : ETAT_MARCHE_AVANT;
-        prochain_sens ^= 1u;
+        if (suivant == AUTO_ETAT_AUTONOME && trajet_en_cours) {
+            sens_marche = sens_trajet;          /* reprise du trajet : même sens */
+        } else {
+            sens_marche = prochain_sens ? ETAT_MARCHE_ARRIERE : ETAT_MARCHE_AVANT;
+        }
+        prochain_sens = (sens_marche == ETAT_MARCHE_AVANT) ? 1u : 0u;
+        if (suivant == AUTO_ETAT_AUTONOME) {
+            sens_trajet = sens_marche;
+        }
         fin = 0u;                               /* « FIN » s'efface au départ  */
         cause = CAUSE_AUCUNE;
         (void)motor_set_dir(sens_marche == ETAT_MARCHE_AVANT ? MOTOR_AVANT : MOTOR_ARRIERE);
@@ -267,7 +279,9 @@ void fsm_init(void)
     pir_haut = feu = obstacle_sim = limitation_sw = defaut_sim = fin = hum_haute = 0u;
     modules_muets = defaut_tp = surv_actif = surv_code_recu = 0u;
     therm = SURV_THERM_NORMAL;
-    code_init = code_defaut = DEFAUT_AUCUN;
+    code_defaut = DEFAUT_AUCUN;
+    init_verifie = init_defaut = trajet_en_cours = false;
+    sens_trajet = ETAT_MARCHE_AVANT;
     auto_pwm = auto_rpm = auto_segment = auto_dist = 0u;
 
     modele = AUTO_ETAT_INITIAL;                 /* INIT (E22)                  */
@@ -282,13 +296,30 @@ void fsm_init(void)
 
 void fsm_fin_init(uint32_t code)
 {
-    if (code != DEFAUT_AUCUN) {
-        code_init = code;
-        pas(conditions() | BIT(AUTO_ENTREE_DEFAUT));
-    } else {
-        pas(conditions() | BIT(AUTO_ENTREE_INIT_OK));
-    }
+    init_verifie = true;
+    init_defaut = (code != DEFAUT_AUCUN);       /* condition durable           */
+    pas(conditions() | (init_defaut ? 0u : BIT(AUTO_ENTREE_INIT_OK)));
     pas(conditions());                          /* stabilisation               */
+}
+
+void fsm_init_retabli(void)
+{
+    init_defaut = false;                        /* reste en DÉFAUT jusqu'à Fn  */
+}
+
+bool fsm_pir_haut(void)
+{
+    return pir_haut != 0u;
+}
+
+uint32_t fsm_thermique(void)
+{
+    return therm;
+}
+
+void fsm_trajet_en_cours(bool en_cours)
+{
+    trajet_en_cours = en_cours;
 }
 
 void fsm_auto(uint32_t pwm, uint32_t consigne_rpm, uint32_t segment, uint32_t dist_x10)
@@ -445,8 +476,8 @@ void fsm_traiter(const evq_event_t *e)
 
 static void rampe(void)
 {
-    if (!fsm_en_marche()) {
-        return;
+    if (!fsm_en_marche() || estop_flag) {       /* E-Stop pas encore traité :  */
+        return;                                 /* ne pas réécrire CCR1        */
     }
     if (++rampe_compteur < RAMPE_PAS_MS) {
         return;

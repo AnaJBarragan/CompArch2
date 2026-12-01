@@ -49,7 +49,7 @@
 #include "somme_test.h"
 #include "crit_test.h"
 #include "trajet.h"
-#include "regul.h"
+#include "conduite.h"
 #include "surv.h"
 #include "essai.h"
 #include "automate_gen.h"
@@ -73,7 +73,7 @@
 #define I2C_ADR_LIBRE   0x10u   /* aucun module à cette adresse (T1)    */
 #define SW_N            8u
 #define SW_ECHANTILLONS (COMMUT_ANTIREBOND_MS / COMMUT_PERIODE_MS)   /* 3 */
-#define RAMPE_PAR_FENETRE (REGUL_PERIODE_MS / RAMPE_PAS_MS)  /* 10 points / 100 ms */
+#define INIT_REESSAI_MS 1000u   /* INIT en échec : nouvelle vérification (E22) */
 
 /* tampon DMA : ADC_N_MOY échantillons par voie, entrelacés IN1, IN2, ... */
 static volatile uint16_t tampon_adc[ADC_N_VOIES * ADC_N_MOY];
@@ -95,14 +95,15 @@ static uint8_t      scan_adr, scan_trouvees[8];
 static uint32_t     t_commut, t_tp_surv, t_del_essai, t_tableau, t_env;
 
 /* ---- partie II ---- */
-static regul_t      regul;                  /* objet régulateur (E17)         */
 static uint32_t     init_en_cours, t_init;  /* phase INIT (E22)               */
-static uint32_t     init_fronts;            /* fronts vus pendant INIT        */
+static uint32_t     init_fronts;            /* fronts, tant que l'arbre n'est pas immobile */
+static uint32_t     init_calme;             /* fenêtres consécutives sans front */
 static uint8_t      scan_init[8];           /* balayage du démarrage          */
 static uint32_t     scan_init_n;
 static bool         env_init_ok;
-static bool         auto_prec;              /* AUTONOME en marche, fenêtre précédente */
-static bool         fin_poussee;            /* EV_FIN déjà poussé pour ce trajet */
+static bool         init_echec;             /* vérification échouée, à refaire (E22) */
+static bool         init_rescan;            /* le balayage étalé en cours sert à INIT */
+static uint32_t     t_reverif;              /* dernière nouvelle vérification */
 static uint32_t     surv_signale;           /* DEFAUT_x signalé, en attente de disparition */
 static uint32_t     therm_prec;             /* dernier niveau thermique poussé */
 
@@ -176,6 +177,10 @@ static bool journalise(evq_type_t type)     /* E10, E21 : types qui ont une lign
 static void consommer(const evq_event_t *e)
 {
     switch (e->type) {
+    case EV_ESTOP:
+        estop_flag = 0u;                        /* pris en charge ICI seulement */
+        motor_stop_now();                       /* redondant avec l'ISR        */
+        break;
     case EV_TELEM:
         trame_due = 1u;                         /* formatée au point 6         */
         return;
@@ -195,7 +200,8 @@ static void consommer(const evq_event_t *e)
         }
         if (e->valeur == SW_TRAJET) {           /* SW6 : trajet à zéro, à l'arrêt */
             if (!fsm_en_marche()) {
-                trajet_reset();
+                conduite_reset();
+                fsm_trajet_en_cours(false);
             }
             telem_evenement(e);
             return;
@@ -214,6 +220,48 @@ static void consommer(const evq_event_t *e)
     fsm_traiter(e);
     if (journalise(e->type)) {
         telem_evenement(e);                     /* après le traitement : CCR1 = 0 déjà écrit */
+    }
+}
+
+/* Vide la file, puis rattrape tout événement de sécurité qui n'y serait pas
+ * parvenu (file vidée par z ou q, ou débordement : le plus ancien événement
+ * ordinaire est écrasé, et EV_PIR ou EV_THERMIQUE sont ordinaires) :
+ *  - E-Stop : estop_flag reste à 1 tant que EV_ESTOP n'a pas été traité ;
+ *  - PIR et thermique : ce que la machine connaît est comparé à la réalité.
+ * « Drapeaux relus en priorité » (énoncé 4.13), en plus de la réserve de evq.c. */
+static void consommer_tout(void)
+{
+    evq_event_t e;
+    uint32_t estop, haut;
+
+    /* L'ordre compte : lire le drapeau D'ABORD, vérifier que la file est vide
+     * ENSUITE. L'ISR lève le drapeau puis pousse l'événement ; un drapeau levé
+     * avec une file vide ne peut donc être qu'un événement perdu. Dans l'ordre
+     * inverse, une interruption entre les deux lectures ferait traiter deux
+     * fois le même E-Stop (trouvé par test_integration, injection exhaustive). */
+    for (;;) {
+        while (evq_pop(&e)) {
+            consommer(&e);
+        }
+        estop = estop_flag;
+        haut = (pir_flag || pir_haut) ? 1u : 0u;
+        if (evq_count() != 0u) {
+            continue;                           /* une ISR vient de pousser    */
+        }
+        if (estop) {
+            e.type = EV_ESTOP;
+            e.valeur = 0u;
+        } else if ((haut != 0u) != fsm_pir_haut()) {
+            e.type = EV_PIR;
+            e.valeur = haut ? ((pir_t_ms != 0u) ? pir_t_ms : 1u) : 0u;
+        } else if (therm_prec != fsm_thermique()) {
+            e.type = EV_THERMIQUE;
+            e.valeur = therm_prec;
+        } else {
+            break;                              /* rien n'a été perdu          */
+        }
+        e.t_ms = ticks_ms;
+        consommer(&e);
     }
 }
 
@@ -253,51 +301,34 @@ static void fenetre_100ms(uint32_t t)
 {
     uint32_t fronts = encoder_read(&sens_mesure);
     const etat_vehicule_t *v = fsm_etat();
-    uint32_t rpm = (RPM_Q16_100MS(fronts) + 32768u) >> 16;    /* tr/min arrondis */
-    bool     autonome_marche = fsm_en_marche() && v->mode == MODE_AUTONOME;
+    conduite_entree_t ce;
+    conduite_sortie_t cs;
     uint32_t code, th;
 
     evq_push(EV_VITESSE, fronts, t);
-    if (v->etat == ETAT_INIT) {
-        init_fronts += fronts;                  /* E22 : aucun front attendu   */
+    if (init_en_cours || init_echec) {
+        init_calme = (fronts == 0u) ? init_calme + 1u : 0u;
+        init_fronts = (init_calme >= INIT_CALME_N) ? 0u : init_fronts + fronts;  /* E22 */
     }
 
     /* trajet et régulateur : mesures RÉELLES seulement (essai.h, sécurité) */
-    if (autonome_marche) {
-        uint32_t plafond = fsm_plafond_pct();
-        uint32_t plafond_rpm = plafond * VITESSE_MAX_RPM / 100u;
-        uint32_t borne = v->pwm_pct + RAMPE_PAR_FENETRE;
-        uint32_t consigne, pwm;
-
-        if (!auto_prec) {                       /* départ en AUTONOME          */
-            if (trajet_fini()) {
-                trajet_reset();                 /* nouveau trajet après « FIN » */
-            }
-            fin_poussee = false;
-            regul_reset(&regul);
-        }
-        trajet_avancer(fronts);
-        consigne = trajet_consigne_rpm();
-        if (consigne > plafond_rpm) {
-            consigne = plafond_rpm;             /* TouchPad et limitations (E17) */
-        }
-        /* la commande ne peut pas devancer la rampe de plus d'une fenêtre :
-         * le plafond du régulateur sert aussi d'anti-emballement vis-à-vis
-         * de la rampe (10 points par 100 ms)                                  */
-        if (borne > plafond) {
-            borne = plafond;
-        }
-        pwm = regul_step(&regul, consigne, rpm, borne);
-        fsm_auto(pwm, consigne, trajet_segment(), trajet_dist_x10());
-        if (trajet_fini() && !fin_poussee) {
-            fin_poussee = true;
-            evq_push(EV_FIN, trajet_total_tours(), t);
-        }
-    } else {
-        regul_reset(&regul);                    /* remis à zéro à chaque arrêt */
-        fsm_auto(0u, 0u, trajet_segment(), trajet_dist_x10());
+    ce.autonome_marche = fsm_en_marche() && v->mode == MODE_AUTONOME;
+    ce.manuel_marche = fsm_en_marche() && v->mode != MODE_AUTONOME;
+    ce.fronts = fronts;
+    ce.rpm = (RPM_Q16_100MS(fronts) + 32768u) >> 16;        /* tr/min arrondis */
+    ce.plafond_pct = fsm_plafond_pct();
+    ce.pwm_pct = v->pwm_pct;
+    conduite_fenetre(&ce, &cs);
+    fsm_auto(cs.pwm_pct, cs.consigne_rpm, trajet_segment(), trajet_dist_x10());
+    fsm_trajet_en_cours(conduite_en_cours());
+    if (cs.fin) {
+        evq_push(EV_FIN, trajet_total_tours(), t);
     }
-    auto_prec = autonome_marche;
+    if (cs.bilan) {
+        /* position RÉELLE de l'arbre immobile, sans plafond (preuve de E16)  */
+        reponse_u32("FINTRAJET,fronts=", conduite_fronts_reels());
+        reponse_u32("FINTRAJET,tours_x100=", conduite_fronts_reels() * 100u / FRONTS_PAR_TOUR);
+    }
 
     /* surveillances : valeurs éventuellement injectées (E18 à E20) */
     surv_step(v, essai_sens(sens_mesure), essai_fronts(fronts),
@@ -349,6 +380,35 @@ static uint32_t verifier_ressources(void)
     copier(p, "\r\n");
     telem_put(ligne);
     return code;
+}
+
+/* INIT en échec (E22) : les ressources sont revérifiées chaque seconde, par
+ * un balayage étalé (une adresse par tick) ; quand tout est revenu, le défaut
+ * est déclaré disparu et Fn peut acquitter. Jamais d'acquittement sans cela. */
+static void refaire_init(void)
+{
+    for (uint32_t i = 0u; i < sizeof scan_init; i++) {
+        scan_init[i] = scan_trouvees[i];
+    }
+    scan_init_n = scan_n;
+    if (!env_init_ok) {
+        env_init_ok = env_init();
+    }
+    if (verifier_ressources() == DEFAUT_AUCUN) {
+        init_echec = false;
+        fsm_init_retabli();
+    }
+}
+
+static void init_step(uint32_t t)
+{
+    if (init_echec && !scan_actif && (t - t_reverif) >= INIT_REESSAI_MS) {
+        t_reverif = t;
+        init_rescan = true;
+        scan_actif = 1u;
+        scan_adr = 0x08u;
+        scan_n = 0u;
+    }
 }
 
 /* ---- demandeurs du bus -------------------------------------------------- */
@@ -425,7 +485,12 @@ static void bus_step(uint32_t t)
         }
         if (++scan_adr > 0x77u) {
             scan_actif = 0u;
-            telem_balayage(scan_trouvees, scan_n < 8u ? scan_n : 8u);
+            if (init_rescan) {                              /* E22 : INIT à revoir */
+                init_rescan = false;
+                refaire_init();
+            } else {
+                telem_balayage(scan_trouvees, scan_n < 8u ? scan_n : 8u);
+            }
         }
     } else if ((t - t_tp_surv) >= TP_SURV_MS) {             /* surveillance TP */
         t_tp_surv = t;
@@ -444,6 +509,7 @@ static bool traiter_commande(int rx, uint32_t t)
 {
     switch (rx) {
     case 'z':
+        consommer_tout();                       /* rien n'est perdu            */
         evq_init();
         derniere_consigne = -1;
         ticks_perdus = 0u;
@@ -457,6 +523,7 @@ static bool traiter_commande(int rx, uint32_t t)
         for (uint32_t i = 0u; i < 40u; i++) { evq_push(EV_TEST, i, t); }
         return false;
     case 'q':
+        consommer_tout();                       /* l'autotest vide la file     */
         reponse_u32("Q,echecs=", evq_autotest());
         return true;
     case 'b':
@@ -486,6 +553,7 @@ static bool traiter_commande(int rx, uint32_t t)
         reponse_u32("F,echecs=", tableau_autotest());
         return true;
     case 'i':
+        init_rescan = false;
         scan_actif = 1u;
         scan_adr = 0x08u;
         scan_n = 0u;
@@ -561,7 +629,8 @@ static bool traiter_commande(int rx, uint32_t t)
         return false;
     case 'r':                                   /* trajet à zéro (E16)         */
         if (!fsm_en_marche()) {
-            trajet_reset();
+            conduite_reset();
+            fsm_trajet_en_cours(false);
             telem_put("TRAJET,0\r\n");
         } else {
             telem_put("TRAJET,refuse (en marche)\r\n");
@@ -608,6 +677,8 @@ static bool traiter_commande(int rx, uint32_t t)
         trajet_init(TRAJET_REF, TRAJET_REF_N);
 #endif
         surv_init();
+        conduite_reset();
+        fsm_trajet_en_cours(false);
         return true;
     default:
         return false;
@@ -618,7 +689,6 @@ int main(void)
 {
     uint32_t fenetre = 0u, periode_telem = 0u, t_prec;
     uint32_t banc = 0u;
-    evq_event_t e;
 
     /* couche assembleur (sorties en état sûr avant les interruptions) ; la
      * file est prête avant le premier producteur d'interruption (E-Stop)    */
@@ -639,7 +709,7 @@ int main(void)
 #else
     trajet_init(TRAJET_REF, TRAJET_REF_N);
 #endif
-    regul_init(&regul, REGUL_KP_Q8, REGUL_KI_Q8);
+    conduite_init();
     adc_dma_init(tampon_adc, ADC_N_MOY);
     acq_init(&acq_pot, &tampon_adc[0], ADC_N_VOIES, ADC_N_MOY, 100, (int32_t)ADC_VREF_MV, 0);
     acq_config_filtre(&acq_pot, CONSIGNE_HYSTERESIS, POT_ZONE_MORTE_PCT, 0, 100);
@@ -678,6 +748,8 @@ int main(void)
     t_prec = ticks_ms;
     t_init = ticks_ms;              /* fin de INIT dans INIT_DUREE_MS          */
     init_en_cours = 1u;
+    tick_1ms = 0u;                  /* départ aligné sur un tick neuf          */
+    t_prec = ticks_ms;
 
     for (;;) {
         if (tick_1ms == 0u) {
@@ -697,11 +769,9 @@ int main(void)
         /* --- 2. producteurs d'événements --- */
         if (button_pressed(BTN_USER))  { evq_push(EV_USER, 0u, t); }
         if (button_pressed(BTN_TOUCH)) { evq_push(EV_TOUCH, 0u, t); }
-        if (estop_flag) {                       /* EV_ESTOP poussé par l'ISR   */
-            estop_flag = 0u;
-            motor_stop_now();                   /* redondant avec l'ISR        */
-        }
-        bool fenetre_faite = false, fin_init = false;
+        /* E-Stop : EV_ESTOP est poussé par l'ISR ; estop_flag n'est remis à 0
+         * que par le consommateur, quand l'événement est traité              */
+        bool fenetre_faite = false;             /* travail lourd déjà fait     */
         if (++fenetre >= REGUL_PERIODE_MS) {    /* 100 ms (partie II)          */
             fenetre = 0u;
             fenetre_100ms(t);
@@ -736,20 +806,23 @@ int main(void)
         surveiller(MOD_TP, tp_echecs, I2C_ADR_TOUCHPAD, t);
         adc_dma_step();
         /* fin de la phase INIT (E22) */
-        if (init_en_cours && (t - t_init) >= INIT_DUREE_MS) {
+        if (init_en_cours && !fenetre_faite && (t - t_init) >= INIT_DUREE_MS
+            && (init_calme >= INIT_CALME_N || (t - t_init) >= INIT_MAX_MS)) {
+            uint32_t code = verifier_ressources();
             init_en_cours = 0u;
-            fsm_fin_init(verifier_ressources());
-            fin_init = true;                    /* vérification unique, comme un banc */
+            init_echec = (code != DEFAUT_AUCUN);
+            t_reverif = t;
+            fsm_fin_init(code);
+            fenetre_faite = true;               /* travail lourd de ce tick    */
         }
+        init_step(t);
 
         /* --- 3. commandes série --- */
         int rx = telem_rx();
-        banc = ((rx >= 0) ? traiter_commande(rx, t) : false) || fin_init;
+        banc = (rx >= 0) ? traiter_commande(rx, t) : false;
 
         /* --- 4. consommateur --- */
-        while (evq_pop(&e)) {
-            consommer(&e);
-        }
+        consommer_tout();
         /* --- 5. sorties --- */
         fsm_sorties();
 

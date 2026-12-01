@@ -131,7 +131,15 @@ int main(void){
   /* E22 : echec de INIT, puis E-Stop pendant INIT */
   fsm_init(); fsm_fin_init(DEFAUT_INIT);
   VERIF(V()->etat==ETAT_DEFAUT && V()->code_defaut==DEFAUT_INIT, "ressource absente : INIT -> DEFAUT, code 1");
-  ev(EV_TOUCHE,TOUCHE_FN); VERIF(V()->etat==ETAT_ARRET && V()->code_defaut==0, "Fn : DEFAUT d'initialisation acquitte");
+  ev(EV_TOUCHE,TOUCHE_FN); VERIF(V()->etat==ETAT_DEFAUT && V()->code_defaut==DEFAUT_INIT, "Fn refuse : ressource toujours absente (E22)");
+  fsm_init_retabli(); VERIF(V()->etat==ETAT_DEFAUT, "ressource revenue : on reste en DEFAUT jusqu'a Fn");
+  ev(EV_TOUCHE,TOUCHE_FN); VERIF(V()->etat==ETAT_ARRET && V()->code_defaut==0, "ressource revenue + Fn -> PRET");
+  fsm_init(); estop_enfonce=1; ev(EV_ESTOP,0); estop_enfonce=0; ev(EV_TOUCHE,TOUCHE_FN);
+  VERIF(V()->etat==ETAT_ARRET_URGENCE, "E-Stop pendant INIT : Fn refuse avant la verification");
+  fsm_fin_init(DEFAUT_INIT); ev(EV_TOUCHE,TOUCHE_FN); VERIF(V()->etat==ETAT_DEFAUT && V()->code_defaut==DEFAUT_INIT, "verification echouee pendant URGENCE : Fn -> DEFAUT 1");
+  fsm_init(); fsm_fin_init(DEFAUT_AUCUN); ev(EV_TOUCHE,TOUCHE_NEXT); fsm_trajet_en_cours(false); ev(EV_USER,0); { uint32_t sens = V()->etat;
+  fsm_trajet_en_cours(true); ev(EV_COMMUT,SW_FEU); ev(EV_COMMUT,SW_FEU); ev(EV_TOUCHE,TOUCHE_FN); ev(EV_USER,0); VERIF(V()->etat==sens, "reprise du trajet : meme sens");
+  ev(EV_USER,0); fsm_trajet_en_cours(false); ev(EV_USER,0); VERIF(V()->etat!=sens, "nouveau trajet : le sens alterne"); }
   fsm_init(); estop_enfonce=1; ev(EV_ESTOP,0); VERIF(V()->etat==ETAT_ARRET_URGENCE, "E-Stop pendant INIT : URGENCE (I4)");
   fsm_fin_init(DEFAUT_AUCUN); VERIF(V()->etat==ETAT_ARRET_URGENCE, "fin de INIT sans effet en URGENCE");
   estop_enfonce=0;

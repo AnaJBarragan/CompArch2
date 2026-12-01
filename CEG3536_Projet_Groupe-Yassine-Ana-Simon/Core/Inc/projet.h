@@ -131,6 +131,11 @@ extern const segment_t TRAJET_REF[TRAJET_REF_N];    /* défini dans trajet.c    
  * plausibles pour la tension du capteur de température (LMT86 : environ
  * -20 à +55 °C) et identifiant attendu du capteur environnemental.          */
 #define INIT_DUREE_MS           1000u
+/* NRST en marche : l'arbre tourne encore environ 0,9 s (course libre). INIT
+ * attend INIT_CALME_N fenêtres de 100 ms sans front, au plus INIT_MAX_MS ;
+ * un arbre qui tourne toujours après ce délai est un défaut (E22).           */
+#define INIT_CALME_N            3u
+#define INIT_MAX_MS             4000u
 #define INIT_TEMP_MV_MIN        1200u
 #define INIT_TEMP_MV_MAX        2400u
 #define INIT_ENV_ID             0x61u

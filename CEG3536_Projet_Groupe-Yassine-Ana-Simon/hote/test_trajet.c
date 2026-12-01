@@ -98,6 +98,12 @@ int main(void)
     VERIFIER(trajet_segment() == 3u && trajet_consigne_rpm() == 80u,
              "trajet de l'equipe : segment court de 2 tours a 80 tr/min");
 
+    trajet_init(court, 2u);
+    trajet_avancer(4u * TOUR);
+    VERIFIER(trajet_fronts_restants() == TOUR, "fronts restants : 1 tour avant la fin");
+    trajet_avancer(9u * TOUR);
+    VERIFIER(trajet_fronts_restants() == 0u, "fronts restants : 0 apres la fin");
+
     trajet_init(court, 0u);
     VERIFIER(trajet_fini() && trajet_segment() == 0u && trajet_consigne_rpm() == 0u
              && trajet_total_tours() == 0u, "trajet vide (n = 0) : fini d'emblee, aucune consigne");

@@ -50,6 +50,26 @@ void telem_init(uint32_t bauds)
 
 /* Tout ou rien (projet, E12 « aucune trame tronquée ») : si la ligne entière
  * ne tient pas dans la file, rien n'est copié et la perte est comptée.      */
+/* n caractères connus : copie en variables locales, les index de la file ne
+ * sont écrits qu'à la fin (profil DWT : la trame T était le travail le plus
+ * long de la boucle, E11).                                                  */
+static bool mettre(const char *s, uint32_t n)
+{
+    uint32_t q = tx_queue;
+
+    if (tx_nombre + n > TX_TAILLE) {
+        pertes++;
+        return false;
+    }
+    for (const char *fin = s + n; s != fin; s++) {
+        tx_file[q] = *s;
+        q = (q + 1u) % TX_TAILLE;
+    }
+    tx_queue = q;
+    tx_nombre += n;
+    return true;
+}
+
 bool telem_put(const char *s)
 {
     uint32_t n = 0u;
@@ -57,16 +77,7 @@ bool telem_put(const char *s)
     while (s[n] != '\0') {
         n++;
     }
-    if (tx_nombre + n > TX_TAILLE) {
-        pertes++;
-        return false;
-    }
-    while (*s) {
-        tx_file[tx_queue] = *s++;
-        tx_queue = (tx_queue + 1u) % TX_TAILLE;
-        tx_nombre++;
-    }
-    return true;
+    return mettre(s, n);
 }
 
 void telem_step(void)
@@ -124,7 +135,7 @@ static void terminer_ligne(char *debut, char *p)
     *p++ = '\r';
     *p++ = '\n';
     *p = '\0';
-    telem_put(debut);
+    (void)mettre(debut, (uint32_t)(p - debut));
 }
 
 void telem_entete(void)

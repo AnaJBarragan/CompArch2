@@ -67,6 +67,11 @@ bool trajet_fini(void)
     return fronts >= fronts_total;              /* vrai aussi pour n = 0      */
 }
 
+uint32_t trajet_fronts_restants(void)
+{
+    return fronts_total - fronts;               /* fronts <= fronts_total     */
+}
+
 /* indice (0 .. n-1) du segment courant ; n-1 quand le trajet est fini */
 static uint32_t indice(void)
 {
