@@ -32,14 +32,14 @@
 |---|---|---|---|
 | Bus I²C | Adresses trouvées par `i2c_scan`    |   0x38, 0x39, 0x3E, 0X5A, 0x2D |T1-TEST(t1-t18).pdf |
 | Bus I²C | `GPIOF->IDR` bits 0 et 1 au repos ; `I2C2->ISR` après une transaction |4329235, 1,  1, 4294967290, 3, 68 (decimal) |T1-TEST(t1-t18).pdf |
-| Extenseur des DEL | Octet écrit pour allumer Y1 seule ; R4 seule |    0x7F, 0xFE | |
-| Extenseur des commutateurs | Octet lu au repos ; SW1 enfoncé ; SW8 enfoncé | 0x7F, 0xFE, 0xFF | |
-| LCD | Octets de commande confirmés (fonction, allumage, effacement, mode) |0x01,0x06, 0x0C, 0x28 | |
-| Rétroéclairage | Registres rouge / vert / bleu confirmés | 0x01, 0x02, 0x03 | |
-| TouchPad | Front actif de THI ; `0x5E` relu après `tp_init` ; deux seuils relus | | |
+| Extenseur des DEL | Octet écrit pour allumer Y1 seule ; R4 seule |    0x7F, 0xFE |T2-TEST(t1-t18).pdf |
+| Extenseur des commutateurs | Octet lu au repos ; SW1 enfoncé ; SW8 enfoncé | 0x7F, 0xFE, 0xFF |T2-TEST(t1-t18).pdf |
+| LCD | Octets de commande confirmés (fonction, allumage, effacement, mode) |0x01,0x06, 0x0C, 0x28| T3-TEST(t1-t18).pdf |
+| Rétroéclairage | Registres rouge / vert / bleu confirmés | 0x01, 0x02, 0x03 |T3-TEST(t1-t18).pdf |
+| TouchPad | Front actif de THI ; `0x5E` relu après `tp_init` ; deux seuils relus | 0x8C |T4-TEST(t1-t18).pdf  |
 | Capteur environnemental | Identifiant lu ; page utilisée pour chaque registre |env_id = 97/0x61 |T7 - TEST(t1-t18).pdf |
 | Capteur environnemental | Température / humidité / pression au repos ; écart avec le capteur analogique  |25.1 C / 1021.7hPa / 22,4%|T7 - TEST(t1-t18).pdf|
-| PIR | Durée du niveau haut ; `pir_t_ms` de deux fronts successifs | | |2
+| PIR | Durée du niveau haut ; `pir_t_ms` de deux fronts successifs |1.4s | T6-TEST(t1-t18).pdf |
 
 Table des touches (électrode → touche), relevée au débogueur :
 
