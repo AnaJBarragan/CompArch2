@@ -201,7 +201,7 @@ Variante : `<n>` — validation Git de la version défectueuse : — de la versi
 | Entre les séances 1 et 2 (prise en main de l'outil) |Tous | Tous|-|-|
 | Séance 2 (24 ) |Ana, Simon, Yassine |Tous |trajet.c (Ana), regul.c (Yassine), surv.c/essaie.c (Simon) |crit.s (Ana), evq.c (Yassine), fsm.c (Simon), everything was pushed using ANA computer. |
 | Entre les séances 2 et 3 |Réglage du régulateur sur le banc (Yassine), surveillances et mode essai T15-T16 (Simon)|Rafale `e`, `crit_max_cycles` et T11 (Ana), automate sur la cible, commande `g` (Simon), rejeu sur la cible, commande `j` (Yassine) |essaie (t10-t18)- Yassine |aucun |
-| Séance 3 et Démonstration finale  (1er )|Yassine, Ana, Simon |S3 trajet autonome et S4 capteurs (Simon), journal.md (Yassine) |S1 initialisation et S5 défauts et priorités (Ana), S2 conduite manuelle (Simon) 
+| Séance 3 et Démonstration finale  (1er )|Yassine, Ana, Simon |Tous|S3 trajet autonome et S4 capteurs (Simon), journal.md (Yassine) |S1 initialisation et S5 défauts et priorités (Ana), S2 conduite manuelle (Simon) | |
 
 
 ## Partie II — Calculs préalables
@@ -221,7 +221,7 @@ Variante : `<n>` — validation Git de la version défectueuse : — de la versi
 
 | Date | Version de la table (somme) | Résultat du vérificateur | Erreurs et contre-exemples | Correction |
 |---|---|---|---|---|
-|1 decembre 2026 |F860101E | | RESULTAT : OK — 0 erreur (7 états, 10 entrées, 12 invariants) |Aucun |-|
+|1 decembre 2026 |F860101E | | RESULTAT: OK-0 erreur (7 états, 10 entrées, 12 invariants) |Aucun |-|
 
 Invariants imposés et ajoutés par l'équipe :
 
