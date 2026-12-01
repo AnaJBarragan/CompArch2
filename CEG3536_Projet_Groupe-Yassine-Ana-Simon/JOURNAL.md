@@ -18,7 +18,7 @@
 | Grandeur | Formule | Valeur | Vérifiée par |
 |---|---|---|---|
 | Pas de l'horloge I²C | (PRESC + 1) / 4 MHz | 250ns| T1 |
-| SCL bas / SCL haut | (SCLL + 1) × pas / (SCLH + 1) × pas |5µs | T1 |
+| SCL bas / SCL haut | (SCLL + 1) × pas / (SCLH + 1) × pas |5µs/4µs | T1 |
 | Fréquence SCL (avec les délais de synchronisation) |1/ (SCL bas + SCL haut) |100 kHz | T1 |
 | `TIMINGR` retenu |PRESC=0, SCLDEL=4, SDADEL=2, SCLH=0x0F, SCLL=0x13 |0x00420F13 | T1 |
 | Durée d'une écriture de deux octets de données | 27 bits / fréquence SCL |270µs | T1 (DWT) |
