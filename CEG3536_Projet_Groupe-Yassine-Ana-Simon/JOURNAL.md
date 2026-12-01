@@ -285,8 +285,14 @@ des gains retenus.
 
 | Essai | Kp (Q8) | Ki (Q8) | Consigne (tr/min) | Vitesse à 2 s | Erreur (%) | Dépassement | Observation |
 |---|---|---|---|---|---|---|---|
-| 1 | 26 | 26 | | | | | |
-| | | | | | | | |
+| 1 | 26 | 26 | 150 | 149,6 | −0,3 | 0,0 % | Démarre à 44 % en boucle ouverte, puis converge |
+| 1 | 26 | 26 | 250 | 250,2 | +0,1 | 0,4 % | Accélération limitée par la rampe |
+| 1 | 26 | 26 | 100 | 99,6 | −0,4 | 18,8 % (sous) | Descend à 81tour/min après la baisse, revient avant 2s |
+| 1 | 26 | 26 | 200 | 200,2 | +0,1 | 0,3 % | Les quatre segments sont dans ±10 % |
+| 2 | 13 | 13 | 150 | 145,9 | −2,7 | 0,0 % | Plus lent, erreur plus grande |
+| 2 | 13 | 13 | 250 | 247,9 | −0,8 | 0,0 % | |
+| 2 | 13 | 13 | 100 | 102,5 | +2,5 | 0,0 % | Pas de creux à la baisse |
+| 2 | 13 | 13 | 200 | 197,1 | −1,4 | 0,0 % | Conforme, mais moins précis que l'essai 1 |
 
 Gains retenus : Kp = `…`, Ki = `…` — raison :
 
@@ -300,7 +306,7 @@ Gains retenus : Kp = `…`, Ki = `…` — raison :
 | T14 | Plafond abaissé pendant S2 : commande et vitesse | | TEST(t1-t18).pdf|
 | T15 | Délai entre la commande `s` et l'état DÉFAUT | |TEST(t1-t18).pdf |
 | T15 | Délai entre la commande `n` et l'état DÉFAUT | |TEST(t1-t18).pdf |
-| T16 | Limitation à 42,0 °C ; arrêt à 52,0 °C ; sortie à 25,0 °C | |TEST(t1-t18).pdf |
+| T16 | Limitation à 42,0 °C ; arrêt à 52,0 °C ; sortie à 25,1°C | |TEST(t1-t18).pdf |
 | T18 | Initialisation : durée de INIT, ressources vérifiées | |TEST(t1-t18).pdf |
 | T18 | Démarrage avec un module absent (commande `d`) | |TEST(t1-t18).pdf |
 
@@ -308,18 +314,28 @@ Gains retenus : Kp = `…`, Ki = `…` — raison :
 
 | | Windows x86-64 | Linux x86-64 | STM32 |
 |---|---|---|---|
-| Compilateur et version | | | |
-| Options | | | |
-| Tailles : `int`, `long`, pointeur, `size_t` | | | |
-| Fichiers remplacés (couche d'adaptation) | | | |
-| `test_evq` / `test_tableau` | | | |
-| `test_trajet` / `test_regul` / `test_surv` | | | |
+| Compilateur et version |gcc 16.2.0 (MSYS2 / MinGW-w64) |gcc 13.3.0 (Ubuntu) |arm-none-eabi-gcc (STM32CubeIDE 2.2.0) |
+| Options |`-std=gnu11 -Wall -Wextra -O0 -g` | `-std=gnu11 -Wall -Wextra -O0 -g`|`-mcpu=cortex-m33 -mthumb -mfpu=fpv5-sp-d16 -mfloat-abi=hard -std=gnu11 -Og -Wall -Wextra` |
+| Tailles : `int`, `long`, pointeur, `size_t` | 32, 32, 64, 64 bits| 32, 64, 64, 64 bits|32, 32, 32, 32 bits |
+| Fichiers remplacés (couche d'adaptation) |`crit.s`-> `crit_hote.c` |Même chose que Windows |Aucun |
+| `test_evq` / `test_tableau` | 9 / 0 ; 6 / 0 (24 nov)|9 / 0 ; 6 / 0 (24 nov) |commande `q` : 9 / 0 ; commande `f` : `F,echecs=0` (24 nov.) |
+| `test_trajet` / `test_regul` / `test_surv` | | |Aucun essais séparé|
 | `test_automate` (traces) | | | |
-| Rejeu de la trace du scénario `…` | | | |
-| Rejeu de la trace du scénario `…` | | | |
+| Rejeu de la trace du scénario `…` |- | -| commande `j`|
+| Rejeu de la trace du scénario `…` | -| -|commande `j` |
 
 Différences observées et explication :
+- Le régulateur, le trajet et les surveillances calculent en entiers
+  seulement, sans `float`. Les mêmes entrées donnent donc exactement les
+  mêmes décisions sur les trois plateformes. Le rejeu le vérifie par
+   `somme` affichée à la fin.
+-Limites du portage : sur hôte, la trace est rejouée sans temps réel. Les
+  essais sur hôte ne montrent donc ni les interruptions, ni la concurrence
+  dans la file, ni le délai de E-Stop, ni le bus I²C et le SPI. Ces points
+  sont vérifiés seulement sur la cible (commandes `c` et `e`, essais T1 à
+  T18).
 
+  
 ## Partie II — Décision collective et désaccord (L5-D)
 
 Décision technique prise en équipe :
