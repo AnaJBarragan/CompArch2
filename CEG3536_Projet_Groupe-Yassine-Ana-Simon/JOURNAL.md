@@ -199,11 +199,10 @@ Variante : `<n>` — validation Git de la version défectueuse : — de la versi
 | Période | Réalise | Valide | Module sans matériel de chacun | Routine assembleur ou intégration de chacun |
 |---|---|---|---|---|
 | Entre les séances 1 et 2 (prise en main de l'outil) |Tous | Tous|-|-|
-| Séance 2 (24 / 27 nov.) |Ana, Simon, Yassine |Tous |trajet.c (Ana), regul.c (Yassine), surv.c/essaie.c (Simon) |crit.s (Ana), evq.c (Yassine), fsm.c (Simon) |
-| Jalon J3 (27 nov.) | | | | |
-| Entre les séances 2 et 3 |Tous |Tous |essaie (t10-t18) |aucun |
-| Séance 3 (1er / 4 déc.) |Tous |Tous |- |- |
-| Démonstration finale (4 / 8 déc.) |Tous | Tous| -|- |
+| Séance 2 (24 ) |Ana, Simon, Yassine |Tous |trajet.c (Ana), regul.c (Yassine), surv.c/essaie.c (Simon) |crit.s (Ana), evq.c (Yassine), fsm.c (Simon), everything was pushed using ANA computer. |
+| Entre les séances 2 et 3 |Réglage du régulateur sur le banc (Yassine), surveillances et mode essai T15-T16 (Simon)|Rafale `e`, `crit_max_cycles` et T11 (Ana), automate sur la cible, commande `g` (Simon), rejeu sur la cible, commande `j` (Yassine) |essaie (t10-t18)- Yassine |aucun |
+| Séance 3 et Démonstration finale  (1er )|Yassine, Ana, Simon |S3 trajet autonome et S4 capteurs (Simon), journal.md (Yassine) |S1 initialisation et S5 défauts et priorités (Ana), S2 conduite manuelle (Simon) 
+
 
 ## Partie II — Calculs préalables
 
@@ -234,10 +233,6 @@ Invariants imposés et ajoutés par l'équipe :
 |Un changement de sens ne se fait que via EN|interdit|règle du laboratoire 2 (CCR1 = 0 avant de changer de sens)|OK|
 |Entrées traitées par priorité|---|un seul événement retenu quand plusieurs sont simultanés|OK|
 |Depuis tout état accessible, PRÊT reste atteignable|retour|le véhicule ne reste jamais bloqué|OK|
-
-```
-(copier ici le contre-exemple produit par l'outil)
-```
 
 Correspondance entre les événements de la file et les entrées du modèle
 (traduction faite dans `fsm.c`) :
