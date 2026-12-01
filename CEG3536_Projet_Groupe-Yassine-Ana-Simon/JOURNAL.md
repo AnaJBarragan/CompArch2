@@ -222,20 +222,18 @@ Variante : `<n>` — validation Git de la version défectueuse : — de la versi
 
 | Date | Version de la table (somme) | Résultat du vérificateur | Erreurs et contre-exemples | Correction |
 |---|---|---|---|---|
-|1 decembre 2026 |correct | |Aucun |- |
+|1 decembre 2026 |F860101E | | RESULTAT : OK — 0 erreur (7 états, 10 entrées, 12 invariants) |Aucun |-|
 
 Invariants imposés et ajoutés par l'équipe :
 
 | Invariant | Type | Pourquoi | Résultat |
 |---|---|---|---|
-| 'moteur autorisé' faux dans INIT, PRÊT, ARRÊT_ÉVÉNEMENT, ARRÊT_URGENCE |sortie |sécurité : aucun état d'arrêt/défaut n'actionne la propulsion | -|
-|Aucune transition d'un arrêt/défaut vers MANUEL ou AUTONOME|interdit|la reprise passe toujours par PRÊT, après acquittement|---|
-| E-Stop mène à ARRÊT_URGENCE depuis tous les états| toujours|l'arrêt d'urgence est prioritaire partout|---|
-|Un changement de sens ne se fait que via EN|interdit|règle du laboratoire 2 (CCR1 = 0 avant de changer de sens)|---|
-|Entrées traitées par priorité|---|un seul événement retenu quand plusieurs sont simultanés|---|
-|Depuis tout état accessible, PRÊT reste atteignable|retour|le véhicule ne reste jamais bloqué|---|
-
-Version fautive conservée : fichier `…`, validation Git `…`, contre-exemple :
+| 'moteur autorisé' faux dans INIT, PRÊT, ARRÊT_ÉVÉNEMENT, ARRÊT_URGENCE |sortie |sécurité : aucun état d'arrêt/défaut n'actionne la propulsion | Ok|
+|Aucune transition d'un arrêt/défaut vers MANUEL ou AUTONOME|interdit|la reprise passe toujours par PRÊT, après acquittement|OK|
+| E-Stop mène à ARRÊT_URGENCE depuis tous les états| toujours|l'arrêt d'urgence est prioritaire partout|OK|
+|Un changement de sens ne se fait que via EN|interdit|règle du laboratoire 2 (CCR1 = 0 avant de changer de sens)|OK|
+|Entrées traitées par priorité|---|un seul événement retenu quand plusieurs sont simultanés|OK|
+|Depuis tout état accessible, PRÊT reste atteignable|retour|le véhicule ne reste jamais bloqué|OK|
 
 ```
 (copier ici le contre-exemple produit par l'outil)
@@ -262,21 +260,23 @@ Comparaison des traces (au moins trois séquences) :
 
 | Séquence | Pas | Hôte Windows | Hôte Linux | Cible (commande `g`) |
 |---|---|---|---|---|
-| | | | | |
+|sequence1 |10 |OK (11 lignes identiques)  |OK(11 lignes identiques)  |G,echecs=0,somme=F860101E |
+| sequence2| 12| OK (13 lignes identiques) |OK(13 lignes identiques)  |G,echecs=0,somme=F860101E |
+|sequence3 | 14|OK (15 lignes identiques)  |OK(15 lignes identiques)  |G,echecs=0,somme=F860101E |
 
 ## Partie II — File d'événements et sections critiques (L5-A)
 
 | Question | Réponse de l'équipe | Preuve |
 |---|---|---|
-| Producteurs (gestionnaires) et consommateur | | |
-| Instructions placées dans la section critique | | |
-| Politique de débordement retenue, et pourquoi | | |
-| Mécanisme de garantie pour E-Stop et défaut | | |
-| `crit_autotest` (commande `c`) : cas réussis | | |
-| `crit_max_cycles` relevé (repos, scénario S3, rafale) | | |
-| `evq_max` relevé (repos, scénario S3, rafale) | | |
-| Rafale `e` : événements acceptés, refusés, consommés | | |
-| Délai de E-Stop pendant une rafale | | |
+| Producteurs (gestionnaires) et consommateur | producteur:gestionnaires EXTI2 (E-Stop), EXTI9 (PIR), consomateur:a boucle principale (User, Touch En, commutateurs, télémétrie, potentiomètre, EXTI15 |`evq.c` |
+| Instructions placées dans la section critique | On touche juste aux indices de la file, au compteur et aux cases. On lit aussi le DWT pour mesurer le temps. Pas d'appel de fonction, pas de boucle, et on ne touche pas aux périphériques. |evq.c |
+| Politique de débordement retenue, et pourquoi |Quand la file est pleine, le plus vieux element de la file et ecraser pour liberer de la place. En effet, l'objectif est de garder l'element de l'espace dans la file pour l'evenement le plus ancien.| evq.c - l5-d|
+| Mécanisme de garantie pour E-Stop et défaut |Une reserve de 8 case sauvegarde les evenements prioritaires (EV_STOP) pour eviter l'ecrasement lors d'un debordement. La reserve est lu avant la file principale.  |evq.c |
+| `crit_autotest` (commande `c`) : cas réussis | 5 cas réussis, 0 échec|T11, 'crit_test.c' |
+| `crit_max_cycles` relevé (repos, scénario S3, rafale) |repos = 52 ; s3=54 ; rafale=42  | télémetrie|
+| `evq_max` relevé (repos, scénario S3, rafale) |Lors d'un évenement et au repos la file ne dépasse pas 2 événement |télémetrie |
+| Rafale `e` : événements acceptés, refusés, consommés |L acommande 'e' injecte 40 évenement. La file fonctionne correctement aprés la rafale. |T11 |
+| Délai de E-Stop pendant une rafale |Moins de 1ms (aucun oscilloscope) |T11 |
 
 ## Partie II — Réglage du régulateur
 
