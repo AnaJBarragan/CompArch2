@@ -33,10 +33,10 @@ des normes de produit.
 
 | Référence | S'appliquerait à un produit dérivé ? Pourquoi ? | Ce qu'elle exigerait, en bref | Ce que le projet fait déjà / ce qui manquerait |
 |---|---|---|---|
-| ISO 13850 | | | |
-| ISO 26262 | | | |
-| CEI 61508 | | | |
-| NMB-003 | | | |
-| Loi sur la santé et la sécurité au travail | | | |
-| Règlement 941, article 77 | | | |
-| Consignes du laboratoire STE 2061 | (règle interne) | | |
+| ISO 13850 | Oui, car un vrai véhicule doit avoir un arrêt d'urgence fiable.|Un arrêt d'urgence de catégorie de sécurité, sans redémarrage automatique et de niveau matériel. |Fait:E-Stop coupe PWM et STB en -1ms Manque: Un vrai arrêt matériel au lieu de logiciel.|
+| ISO 26262 | Oui, car c'est la norme de sécurité fonctionnelle des véhicules routiers. |Un cycle de vie complet, une analyse de risques (HARA) et une traçabilité complète. |Fait: état sûr (DÉFAUT, ARRÊT_URGENCE) |
+| CEI 61508 |Oui, pour tout système électronique de sécurité programmable. |une analyse des défaillances et une vérification indépendante. | Fait: détection des défaillances, manque:la détection des pannes qui donnent une valeur fausse mais plausible. |
+| NMB-003 |Oui, à un produit mis en marché au Canada  |Des limites d'émission et des tests de conformité CEM. |Fait: Rien |
+| Loi sur la santé et la sécurité au travail |Oui pour les personnes impliqué dans le projet pas pour la voiture |Des obligations pour l'université, le TA et les étudiants. |Fait: Consigne de sécurité en labo. |
+| Règlement 941, article 77 |Oui, à l'ingénieur qui fait ce projet  |Nous avons un devoir envers le public de ne pas livrer un système dangereux. | Fait: Vérification et documentation de notre projet.|
+| Consignes du laboratoire STE 2061 | (règle interne) |  Des règles de sécurité au banc|Il ne manque rien, respecté pendant tous le projet. |
