@@ -1,7 +1,7 @@
 # JOURNAL.md — Journal d'équipe, CEG 3536, projet final (automne 2026)
 
-Équipe : `Ana` et `Simon` et `Yassine` — Section : ` A02` — Dépôt Git : `<adresse>`
-— Variante L4-A attribuée : `<0 à 3>` — Journal du laboratoire 3 : `JOURNAL_Lab3.md`
+Équipe : `Ana Barragan Martinez`, `Simon Brown` et `Yassine Yandouzi` — Section : `A02` — Dépôt Git : `https://github.com/AnaJBarragan/CompArch2`
+— Variante L4-A attribuée : `0` — Journal du laboratoire 3 : `../CEG3536_Lab3_Groupe-Yassine-Ana-Simon/JOURNAL.md`
 
 # Partie I
 
@@ -363,6 +363,23 @@ Désaccord (scénario de `dossier/scenario_desaccord.md`) :
 | Position de chacun | Première position : Ana et Simon:  La seconde solution est plus appréciable, la file garde les élements les plus récent, sans jamais écraserun évenement prioritaire. En effet, l'état sera à jours et le fsm.c ne mémorisera plus de données inutile. Cependant, les élement evq_push et les tests doivent être modifiés en conséquence.---Seconde position:  Yassine: La premiere solution est plus appréciable la file du laboratoire 3 reste inchangée). En effet, nous pouvons seulement changer evq.c. Cela serait un petit changement qui nous évite d'avoir des problèemes plus conséquent juste avant la démonstration. Les évenement E-STOP sont mémoriser dans les drapeu. Cependant, les évenement ordinaire peuvent possiblement être perdu lors de la saturation.  |
 | Démarche suivie |Nous avons commencé par avoir chacun des deux cote explique la situation et sont opinion. Par la suite, nous avons choisi la sécurité (évenemnt prioritaire)(E9), le temps réel qui aucun acces au bus lors d'une interuption(thick_perdu = 0) et la conservabilité de fsm.c. Afin de nous départagé, nous avons relue E9 et E14 et fai tune estimation sur la difficulté de réecrire test_evq.|
 | Issue |Nous avons choisi la seconde option poru notre laboratoire. En effet, la première option nous protège seulement des évenements prioritaires (E-STOP). Cependant, le critère E9 nous demande de prendre en considération la détection d'objet et le feu rouge aussi. En utilisant la première solution, nous somme a risque de perdre certaine valeur essentiel pour notre critère 9. La seconde option nous assure que notre système prend en compte les obstacles et les feux rouges. En effet, en gardant toujours les évenements les plus récents. En somme, les critères de laboratoire nous ont permis de prendre une décision éclairer pour le futur de notre laboratoire   |
+
+## Partie II — Échéancier et écarts (L5-D)
+
+Échéancier complet (jalons et tâches) : `dossier/echeancier.md`. Dates réalisées tirées de l'historique Git
+(branche Ana pour le code, branche main pour le journal, les essais et le dossier).
+
+| Jalon | Prévu (énoncé) | Réalisé | Écart | Cause / mesure prise |
+|---|---|---|---|---|
+| Séance 1 : pilotes I²C, extenseurs, LCD, TouchPad | 17 nov. | 17 nov. (68fb55d) | 0 | — |
+| Démonstration intermédiaire (partie I) | 24 nov. | 24 nov. (f62e774, 63a7001) | 0 | — |
+| J3 : automate vérifié, C généré, contre-exemple | 27 nov. | 25 nov. (5d27d2f) | 2 jours d'avance | Code de la partie II intégré d'un bloc le 25 nov. |
+| Code de la partie II (E13 à E22) et rejeu L5-C | séance 3 (1er déc.) | 25 nov. (b1d488a à 1e532f6) | 6 jours d'avance | Modules écrits entre les séances 2 et 3 |
+| Séance 3 : essais sur la carte, corrections, tournage | 1er déc. | 1er déc. (63fcb32) | 0 | Écarts trouvés sur la carte corrigés le jour même |
+| Démonstration finale (A02) | 8 déc. | 1er déc. | 7 jours d'avance | Véhicule complet prêt à la séance 3; vidéo tournée le même jour |
+| Essais T1 à T18 et preuves | avant la remise | 1er déc. (c48c54e) | — | — |
+| Dossier (fiche périphérique, références réglementaires, fiches techniques) | 9 déc. | 4 déc. (7d57675, ed5eaff, c02ebdc) | 5 jours d'avance | — |
+| Rapport, vidéo, bilans | 9 déc., 23 h 59 | 9 déc. | 0 | Montage de la vidéo terminé le 8 déc. |
 
 ## Partie II — Séances
 
